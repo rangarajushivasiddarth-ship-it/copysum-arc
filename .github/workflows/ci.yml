@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Run core unit tests
+        run: npm --prefix packages/core test
+      - name: Verify probe dry runs
+        run: |
+          node test-near-ids.mjs --dry-run
+          node test-near-ids-hard.mjs --dry-run
+      - name: Print receipt scoreboard
+        run: node summary.mjs

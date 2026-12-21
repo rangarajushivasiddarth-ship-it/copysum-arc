@@ -1,0 +1,23 @@
+{
+  "name": "@copysum-arc/core",
+  "version": "0.1.0",
+  "description": "Record-level verbatim verification and checksummed alias vault for LLM structured extraction.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./classifier": "./src/classifier.mjs",
+    "./verify": "./src/verify.mjs",
+    "./vault": "./src/vault.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
