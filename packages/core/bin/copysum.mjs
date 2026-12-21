@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import { verifyBatch, createVault } from "../src/index.mjs";
+import { verifyBatch, createVault, startServer } from "../src/index.mjs";
 
 const USAGE = `Usage:
   copysum verify --actual <file> --expected <file> --key <field> [--context <file>] [--fields a,b] [--allow-numeric-norm a,b] [--vault <file>] [--seal-fields a,b]
   copysum seal --in <file> --vault <file> (--fields a,b | --values a,b) [--prefix ARC] [--out <file>]
   copysum unseal --in <file> --vault <file> [--fields a,b] [--out <file>]
   copysum scoreboard [--dir receipts] [--json]
+  copysum serve [--host 127.0.0.1] [--port 4318]
 `;
 
 function parseArgs(argv) {
@@ -204,7 +205,23 @@ function cmdScoreboard(args) {
   }
 }
 
-function main() {
+async function cmdServe(args) {
+  const host = args.host || "127.0.0.1";
+  const port = args.port === undefined ? 4318 : Number(args.port);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error("--port must be an integer between 0 and 65535");
+  }
+  const { server, url } = await startServer({ host, port });
+  process.stdout.write(`copysum-arc server listening at ${url}\n`);
+  if (host !== "127.0.0.1" && host !== "localhost" && host !== "::1") {
+    process.stderr.write("Warning: bound to a non-loopback host with no built-in authentication.\n");
+  }
+  const close = () => server.close(() => process.exit(0));
+  process.once("SIGINT", close);
+  process.once("SIGTERM", close);
+}
+
+async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") {
     process.stdout.write(USAGE);

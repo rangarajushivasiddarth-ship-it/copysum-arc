@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { classify } from "../packages/core/src/classifier.mjs";
+import { classify, createGuard, runGuarded } from "../packages/core/src/index.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RECEIPTS_DIR = path.join(__dirname, "..", "receipts");
@@ -17,8 +17,11 @@ const args = Object.fromEntries(
 );
 
 const DRY_RUN = args["dry-run"] === "true";
+const GUARD_MODE = args.guard === "true";
 const TOTAL_RECORDS = Number(args.records || 200);
 const TARGET_COUNT = Number(args.targets || 15);
+const MAX_RETRIES = args["max-retries"] !== undefined ? Number(args["max-retries"]) : (GUARD_MODE ? 1 : 0);
+const SEAL_FIELDS = (args["seal-fields"] || "order_id,uuid,conf").split(",").map((s) => s.trim()).filter(Boolean);
 const BASE_URL = (args["base-url"] || "").replace(/\/+$/, "");
 const MODEL = args.model || "";
 const API_KEY = args["api-key"] || process.env.COPYSUM_API_KEY || "";
@@ -90,7 +93,6 @@ function buildScenario(totalRecords, targetCount) {
     records.push({ ref, id, uuid, code, amount, city });
   }
 
-  // Rotate through 4 different log layouts so column positions never stay fixed
   const lines = records.map((r, i) => {
     const mode = i % 4;
     if (mode === 0) {
@@ -105,7 +107,6 @@ function buildScenario(totalRecords, targetCount) {
     return `AUDIT ${r.code} :: amount=${r.amount} :: trace=${r.uuid} :: id=${r.id} :: ref=${r.ref} :: loc=${r.city}`;
   });
 
-  // Shuffle indices and pick scattered targets
   const indices = records.map((_, i) => i);
   for (let i = indices.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -125,10 +126,77 @@ function buildScenario(totalRecords, targetCount) {
   return { records, targets, prompt };
 }
 
+function toRowObjects(list) {
+  return list.map((r) => ({ ref: r.ref, order_id: r.id, uuid: r.uuid, amount: r.amount, conf: r.code }));
+}
+
+function withAliasNote(prompt, sealFields) {
+  return (
+    `Note: values for ${sealFields.join(", ")} are wrapped in checksummed alias tags like [[ARC_001_X]]. ` +
+    `Copy every [[...]] tag verbatim with brackets, underscores, and check character unchanged.\n\n` +
+    prompt
+  );
+}
+
+async function callChat(content, maxTokens) {
+  const t0 = performance.now();
+  const res = await fetch(`${BASE_URL}/chat/completions`, {
+    method: "POST",
+    signal: AbortSignal.timeout(180000),
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${API_KEY}` },
+    body: JSON.stringify({
+      model: MODEL,
+      temperature: 0,
+      ...(REASONING ? { reasoning_effort: REASONING } : {}),
+      max_tokens: maxTokens,
+      messages: [{ role: "user", content }],
+    }),
+  });
+  const ms = Math.round(performance.now() - t0);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`HTTP ${res.status} (${ms}ms): ${JSON.stringify(body).slice(0, 300)}`);
+  return {
+    ms,
+    content: body.choices?.[0]?.message?.content || "",
+    finishReason: body.choices?.[0]?.finish_reason || "unknown",
+  };
+}
+
+function saveReceipt(receipt, suffix) {
+  fs.mkdirSync(RECEIPTS_DIR, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const safeModel = MODEL.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const outPath = path.join(RECEIPTS_DIR, `${stamp}_${suffix}_${safeModel}.json`);
+  fs.writeFileSync(outPath, JSON.stringify(receipt, null, 2));
+  console.log(`Saved receipt: ${outPath}`);
+}
+
 async function main() {
+  if (!Number.isInteger(MAX_RETRIES) || MAX_RETRIES < 0) {
+    throw new Error("--max-retries must be a non-negative integer");
+  }
   const { records, targets, prompt } = buildScenario(TOTAL_RECORDS, TARGET_COUNT);
 
   if (DRY_RUN) {
+    if (GUARD_MODE) {
+      const allRows = toRowObjects(records);
+      const guard = createGuard({
+        keyField: "ref",
+        fields: ["order_id", "uuid", "amount", "conf"],
+        sealFields: SEAL_FIELDS,
+        allowNumericNorm: ["amount"],
+        contextRows: allRows,
+      });
+      const sealedPrompt = withAliasNote(guard.sealText(prompt), SEAL_FIELDS);
+      const leaked = targets.filter((t) =>
+        SEAL_FIELDS.some((f) => sealedPrompt.includes(f === "order_id" ? t.id : f === "conf" ? t.code : t[f]))
+      );
+      console.log(`=== Guarded dry run OK (${records.length} decoys, ${targets.length} targets, raw=${prompt.length} chars, sealed=${sealedPrompt.length} chars, aliases=${guard.stats().size}, leaked=${leaked.length}) ===`);
+      console.log("Raw sample:   ", JSON.stringify(allRows[0]));
+      console.log("Sealed sample:", JSON.stringify(guard.sealedRows[0]));
+      if (leaked.length > 0) process.exitCode = 1;
+      return;
+    }
     console.log(`=== Dry run OK (${records.length} decoys, ${targets.length} targets, ${prompt.length} chars) ===`);
     console.log("Sample targets:");
     for (const t of targets.slice(0, 5)) {
@@ -143,33 +211,86 @@ async function main() {
     return;
   }
 
-  console.log(`Calling ${MODEL} (${records.length} lookalikes, ${targets.length} targets, ${prompt.length} chars)...`);
-  const t0 = performance.now();
-  const res = await fetch(`${BASE_URL}/chat/completions`, {
-    method: "POST",
-    signal: AbortSignal.timeout(180000),
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${API_KEY}`,
-    },
-    body: JSON.stringify({
+  const maxTokens = Math.max(4096, targets.length * 220);
+
+  if (GUARD_MODE) {
+    const allRows = toRowObjects(records);
+    const targetRows = toRowObjects(targets);
+    let totalMs = 0;
+    let finishReason = "unknown";
+    let sealedLen = 0;
+
+    console.log(`Calling ${MODEL} WITH copysum guard (${records.length} lookalikes, ${targets.length} targets, seal=${SEAL_FIELDS.join(",")}, maxRetries=${MAX_RETRIES})...`);
+    const result = await runGuarded({
+      keyField: "ref",
+      fields: ["order_id", "uuid", "amount", "conf"],
+      sealFields: SEAL_FIELDS,
+      allowNumericNorm: ["amount"],
+      contextRows: allRows,
+      targetRows,
+      promptText: prompt,
+      maxRetries: MAX_RETRIES,
+      callModel: async ({ sealedPrompt, retryHint, attempt }) => {
+        const userPrompt = withAliasNote(sealedPrompt, SEAL_FIELDS);
+        sealedLen = userPrompt.length;
+        const full = retryHint ? `${userPrompt}\n\n${retryHint}` : userPrompt;
+        const reply = await callChat(full, maxTokens);
+        totalMs += reply.ms;
+        finishReason = reply.finishReason;
+        console.log(`  Attempt ${attempt}: ${reply.ms}ms | finish_reason=${reply.finishReason}`);
+        return reply.content;
+      },
+    });
+
+    const a1 = result.history[0];
+    const a1Total = a1.report?.checked ?? targets.length * 4;
+    const totalFields = result.report?.checked ?? targets.length * 4;
+    const grounded = result.report?.passed ?? 0;
+    const corrupted = result.report ? result.report.issues.length : totalFields;
+    const unmatchedRefs = result.report?.unmatchedKeys || [];
+    const issues = result.report?.issues || [];
+
+    console.log(`\nDone in ${totalMs}ms | attempts=${result.attempts} | verdict=${result.verdict}`);
+    console.log(`Attempt 1: ${a1.report?.passed ?? 0}/${a1Total} | vaultErrors=${a1.vaultErrors.length} | parseError=${a1.parseError}`);
+    console.log(`Final:     ${grounded}/${totalFields} | Corrupted/Missing: ${corrupted} | vaultErrors=${result.vaultErrors.length}`);
+    for (const iss of issues.slice(0, 20)) console.log(" ->", JSON.stringify(iss));
+
+    saveReceipt({
+      probe: "near-ids-hard-guard",
+      mode: "guarded",
+      timestamp: new Date().toISOString(),
       model: MODEL,
-      temperature: 0,
-      ...(REASONING ? { reasoning_effort: REASONING } : {}),
-      max_tokens: Math.max(4096, targets.length * 220),
-      messages: [{ role: "user", content: prompt }],
-    }),
-  });
-  const ms = Math.round(performance.now() - t0);
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    console.error(`Test failed: HTTP ${res.status} (${ms}ms): ${JSON.stringify(body).slice(0, 300)}`);
-    process.exitCode = 1;
+      baseUrl: BASE_URL,
+      records: records.length,
+      targets: targets.length,
+      sealFields: SEAL_FIELDS,
+      maxRetries: MAX_RETRIES,
+      promptChars: sealedLen,
+      ms: totalMs,
+      finishReason,
+      attempts: result.attempts,
+      verdict: result.verdict,
+      parseError: result.parseError,
+      firstAttempt: {
+        verdict: a1.verdict,
+        grounded: a1.report?.passed ?? 0,
+        totalFields: a1Total,
+        corrupted: a1.report ? a1.report.issues.length : a1Total,
+        vaultErrors: a1.vaultErrors.length,
+        parseError: a1.parseError,
+      },
+      totalFields,
+      grounded,
+      corrupted,
+      vaultErrors: result.vaultErrors,
+      unmatchedRefs,
+      issues,
+    }, "near-ids-hard-guard");
     return;
   }
 
-  const content = body.choices?.[0]?.message?.content || "";
-  const finishReason = body.choices?.[0]?.finish_reason || "unknown";
+  console.log(`Calling ${MODEL} (${records.length} lookalikes, ${targets.length} targets, ${prompt.length} chars)...`);
+  const { ms, content, finishReason } = await callChat(prompt, maxTokens);
   const parsed = extractJsonArray(content);
 
   let receipt;
@@ -183,10 +304,7 @@ async function main() {
     const allAmounts = records.map((r) => r.amount);
     const allCodes = records.map((r) => r.code);
     const targetRefs = new Set(targets.map((t) => t.ref));
-    const unmatchedRefs = parsed
-      .map((x) => String(x?.ref ?? "").trim())
-      .filter((ref) => ref && !targetRefs.has(ref));
-
+    const unmatchedRefs = parsed.map((x) => String(x?.ref ?? "").trim()).filter((ref) => ref && !targetRefs.has(ref));
     const issues = [];
     let totalFields = 0;
 
@@ -209,21 +327,12 @@ async function main() {
 
     console.log(`\nDone in ${ms}ms | finish_reason=${finishReason}`);
     console.log(`Grounded: ${totalFields - issues.length}/${totalFields} | Corrupted/Missing: ${issues.length}`);
-    if (unmatchedRefs.length) {
-      console.log(`Unmatched/typoed refs returned: ${unmatchedRefs.join(", ")}`);
-    }
-    for (const iss of issues.slice(0, 20)) {
-      console.log(" ->", JSON.stringify(iss));
-    }
+    if (unmatchedRefs.length) console.log(`Unmatched/typoed refs returned: ${unmatchedRefs.join(", ")}`);
+    for (const iss of issues.slice(0, 20)) console.log(" ->", JSON.stringify(iss));
     receipt = { probe: "near-ids-hard", timestamp: new Date().toISOString(), model: MODEL, baseUrl: BASE_URL, records: records.length, targets: targets.length, promptChars: prompt.length, ms, finishReason, totalFields, grounded: totalFields - issues.length, corrupted: issues.length, unmatchedRefs, issues };
   }
 
-  fs.mkdirSync(RECEIPTS_DIR, { recursive: true });
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const safeModel = MODEL.replace(/[^a-zA-Z0-9_-]/g, "_");
-  const outPath = path.join(RECEIPTS_DIR, `${stamp}_near-ids-hard_${safeModel}.json`);
-  fs.writeFileSync(outPath, JSON.stringify(receipt, null, 2));
-  console.log(`Saved receipt: ${outPath}`);
+  saveReceipt(receipt, "near-ids-hard");
 }
 
 main().catch((err) => {

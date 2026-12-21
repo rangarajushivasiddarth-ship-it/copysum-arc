@@ -1,0 +1,69 @@
+{
+  "probe": "near-ids-hard-guard",
+  "mode": "guarded",
+  "timestamp": "2026-12-21T23:46:43.638Z",
+  "model": "gemini-3.1-flash-lite",
+  "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+  "records": 600,
+  "targets": 50,
+  "sealFields": [
+    "order_id",
+    "uuid",
+    "conf"
+  ],
+  "maxRetries": 1,
+  "promptChars": 74710,
+  "ms": 12326,
+  "finishReason": "stop",
+  "attempts": 2,
+  "verdict": "FAIL",
+  "parseError": false,
+  "firstAttempt": {
+    "verdict": "FAIL",
+    "grounded": 184,
+    "totalFields": 200,
+    "corrupted": 16,
+    "vaultErrors": 0,
+    "parseError": false
+  },
+  "totalFields": 200,
+  "grounded": 197,
+  "corrupted": 3,
+  "vaultErrors": [],
+  "unmatchedRefs": [],
+  "issues": [
+    {
+      "key": "REF_DPLLYR",
+      "field": "order_id",
+      "expected": "ord_84926916",
+      "actual": "ord_84921161",
+      "verdict": "WRONG_NEIGHBOR",
+      "dist": 3,
+      "actualOwner": [
+        "REF_UBGFMD"
+      ]
+    },
+    {
+      "key": "REF_DPLLYR",
+      "field": "uuid",
+      "expected": "f47ac10b-58cc-4372-a567-0e02bb060008",
+      "actual": "f47ac10b-58cc-4372-a567-0e02b800b910",
+      "verdict": "WRONG_NEIGHBOR",
+      "dist": 6,
+      "actualOwner": [
+        "REF_UBGFMD"
+      ]
+    },
+    {
+      "key": "REF_DPLLYR",
+      "field": "conf",
+      "expected": "CNF-800100",
+      "actual": "CNF-086081",
+      "verdict": "WRONG_NEIGHBOR",
+      "dist": 5,
+      "actualOwner": [
+        "REF_UBGFMD"
+      ]
+    }
+  ]
+}

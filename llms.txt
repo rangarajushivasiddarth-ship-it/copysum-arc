@@ -1,0 +1,26 @@
+# copysum-arc (v2.0.0)
+
+> Zero-dependency Node.js ESM (`>=20`) toolkit, CLI, and local HTTP server for catching silent row-swaps (`WRONG_NEIGHBOR`), mutations, and corrupted IDs in LLM-extracted JSON. Works with any model or provider.
+
+## Core API (`packages/core/src/index.mjs`, types in `packages/core/src/index.d.ts`)
+- `classify(actualRaw, expectedRaw, allAnchors?, allowNumericNorm?)` -> `{ verdict, dist }`
+- `verifyBatch(actualRows, targetRows, { keyField, fields?, allowNumericNorm?, contextRows? })` -> `{ ok, verdict, checked, passed, missingKeys, duplicateKeys, unmatchedKeys, issues }` (`WRONG_NEIGHBOR` issues include `actualOwner: string[]`)
+- `createVault({ prefix?, state? })` -> `{ seal, sealText, unseal, unsealText, unsealBatch, toJSON, stats }` (fail-closed checksummed tags like `[[ARC_001_5]]`)
+- `createGuard({ keyField, fields?, sealFields?, allowNumericNorm?, prefix?, contextRows? })` -> `{ sealedRows, sealText, inspect, stats }`
+- `extractJsonArray(text)` -> `object[] | null`
+- `runGuarded({ keyField, fields?, sealFields?, allowNumericNorm?, prefix?, contextRows, targetRows, promptText?, callModel, maxRetries? })` -> `Promise<{ ok, verdict, attempts, parseError, vaultErrors, unsealedRows, report, history, stats, sealedPrompt }>`
+- `createCopysumServer()` / `startServer({ host = "127.0.0.1", port = 4318 })`
+
+## HTTP Server (`copysum serve --port 4318`, loopback-only, stateless, 5 MB limit)
+- `GET /health`
+- `POST /seal` (`{ rows, fields }` or `{ text, values }`, optional `prefix`, `vault`)
+- `POST /unseal` (`{ rows, vault }` or `{ text, vault }`, optional `fields`) -> `200` or `422`
+- `POST /verify` (`{ actual, expected, keyField, fields?, allowNumericNorm?, contextRows? }`) -> `200`
+- `POST /guard/inspect` (`{ modelRows, targetRows, vault, keyField, fields?, sealFields?, allowNumericNorm?, contextRows? }`) -> `200` (`PASS`) or `422` (`FAIL`)
+
+## CLI (`packages/core/bin/copysum.mjs`)
+- `copysum verify`, `copysum seal`, `copysum unseal`, `copysum scoreboard`, `copysum serve`
+- Exit codes: `0` pass, `1` fail-closed/verification failure, `2` usage/runtime error.
+
+## Key Engineering Note
+Checksums detect corrupted alias tokens (`CHECKSUM_MISMATCH`), NOT a valid neighbor alias pasted onto the wrong record. Keep ownership verification (`verifyBatch` / `createGuard` / `runGuarded`) enabled. In the 600r/50t `gemini-3.1-flash-lite` benchmark (`receipts/`), sequential aliases lowered Attempt 1 accuracy (`199/200` baseline vs `184/200` -> `197/200` guarded, `vaultErrors=0`, `verdict=FAIL`), so `verifyBatch` on raw IDs is recommended when swap detection without prompt rewriting is preferred.

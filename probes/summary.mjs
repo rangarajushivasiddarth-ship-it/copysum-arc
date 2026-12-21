@@ -25,11 +25,12 @@ if (files.length === 0) {
             ? `${r.rows}rows`
             : "-";
       const score = r.parseError ? "PARSE_ERR" : `${r.grounded}/${total}`;
-      const status = r.parseError
+      const baseStatus = r.parseError
         ? `PARSE (${r.finishReason || "?"})`
         : r.corrupted > 0
           ? r.issues?.[0]?.verdict || `${r.corrupted} ERR`
           : "CLEAN";
+      const status = r.attempts > 1 ? `${baseStatus} (${r.attempts}att)` : baseStatus;
 
       rows.push({
         probe: r.probe || "?",

@@ -128,3 +128,49 @@ export interface Guard {
 }
 
 export function createGuard(options: GuardOptions): Guard;
+
+export function extractJsonArray(text: string): Record<string, unknown>[] | null;
+
+export interface RunGuardedCallContext {
+  sealedRows: Record<string, unknown>[];
+  sealedPrompt?: string;
+  targetKeys: string[];
+  attempt: number;
+  previousResult: RunGuardedAttempt | null;
+  retryHint: string;
+}
+
+export interface RunGuardedAttempt {
+  attempt: number;
+  ok: boolean;
+  verdict: "PASS" | "FAIL";
+  parseError: boolean;
+  rawPreview?: string | null;
+  vaultErrors: VaultBatchError[];
+  unsealedRows: Record<string, unknown>[];
+  report: VerifyReport | null;
+}
+
+export interface RunGuardedOptions extends GuardOptions {
+  contextRows: Record<string, unknown>[];
+  targetRows: Record<string, unknown>[];
+  promptText?: string;
+  callModel(ctx: RunGuardedCallContext): Promise<unknown> | unknown;
+  maxRetries?: number;
+}
+
+export interface RunGuardedResult extends RunGuardedAttempt {
+  attempts: number;
+  sealedPrompt?: string;
+  stats: VaultStats;
+  history: RunGuardedAttempt[];
+}
+
+export function runGuarded(options: RunGuardedOptions): Promise<RunGuardedResult>;
+
+export function createCopysumServer(): import("node:http").Server;
+
+export function startServer(options?: {
+  host?: string;
+  port?: number;
+}): Promise<{ server: import("node:http").Server; url: string }>;
