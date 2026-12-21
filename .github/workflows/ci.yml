@@ -16,11 +16,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-      - name: Run core unit tests
-        run: npm --prefix packages/core test
+      - name: Run unit tests
+        run: npm test
+      - name: Smoke test CLI and scoreboard
+        run: |
+          npm run copysum -- --help
+          npm run scoreboard
       - name: Verify probe dry runs
         run: |
           node test-near-ids.mjs --dry-run
           node test-near-ids-hard.mjs --dry-run
-      - name: Print receipt scoreboard
-        run: node summary.mjs

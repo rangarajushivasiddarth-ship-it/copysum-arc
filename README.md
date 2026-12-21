@@ -4,7 +4,7 @@ Zero-dependency Node.js toolkit for catching silent LLM extraction errors: cross
 
 ## Status
 
-- **`packages/core` (`@copysum-arc/core` v0.1.0):** Local ESM package with 10 passing unit tests (`node --test`). Not yet published to npm; import directly from `./packages/core/src/index.mjs`.
+- **`packages/core` (`@copysum-arc/core` v0.1.0):** Local ESM package and `copysum` CLI with 14 passing unit tests (`node --test`). Not yet published to npm; import directly from `./packages/core/src/index.mjs`.
 - **`receipts/`:** 11 live baseline run logs from December 21, 2026 (UTC).
 
 ## Key Finding: Cross-Record Hijack
@@ -38,7 +38,7 @@ Gemma notes: `gemma-4-26b-a4b-it` returned HTTP 503 during testing. `gemma-4-31b
 ## Quickstart (Node.js >= 20)
 
 ```bash
-npm --prefix packages/core test
+npm test
 node summary.mjs
 ```
 
@@ -80,6 +80,27 @@ vault.unseal("[[ARC_002_5]]"); // { ok: false, reason: "CHECKSUM_MISMATCH", expe
 
 `createVault` catches token corruption (`MALFORMED_ALIAS`, `CHECKSUM_MISMATCH`, `UNKNOWN_ALIAS`); pair it with `verifyBatch` to catch valid tokens placed on the wrong record.
 
+### Combined guard (`createGuard`)
+
+```js
+import { createGuard } from "./packages/core/src/index.mjs";
+
+const guard = createGuard({ keyField: "ref", sealFields: ["conf"], contextRows });
+// guard.sealedRows -> [{ ref: "REF_MUKTCK", conf: "[[ARC_001_5]]" }, ...]
+guard.inspect([{ ref: "REF_MUKTCK", conf: "[[ARC_002_6]]" }], [contextRows[0]]);
+// ok: false, verdict: "FAIL", report.issues[0].verdict: "WRONG_NEIGHBOR"
+```
+
+### CLI (`copysum`)
+
+```bash
+npm run copysum -- --help
+npm run scoreboard
+npm run copysum -- seal --in rows.json --vault vault.json --fields conf --out sealed.json
+npm run copysum -- unseal --in sealed.json --vault vault.json --fields conf --out restored.json
+npm run copysum -- verify --actual out.json --expected target.json --context rows.json --key ref
+```
+
 ## Reproduce the Live Probe
 
 ```bash
@@ -93,8 +114,8 @@ node test-near-ids-hard.mjs \
 
 ## Layout
 
-- `packages/core/src/` - `classifier.mjs`, `verify.mjs`, `vault.mjs`, `index.mjs`
-- `packages/core/test/core.test.mjs` - 10 unit tests (`node --test`)
+- `packages/core/src/` - `classifier.mjs`, `verify.mjs`, `vault.mjs`, `guard.mjs`, `index.mjs`
+- `packages/core/bin/copysum.mjs` - CLI (`verify`, `seal`, `unseal`, `scoreboard`)
 - `test-decimals.mjs`, `test-near-ids.mjs`, `test-near-ids-hard.mjs` - standalone probes
 - `classifier.mjs`, `summary.mjs`, `receipts/` - root probe helper, scoreboard, and 11 receipts
 

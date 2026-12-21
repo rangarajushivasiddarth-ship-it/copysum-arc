@@ -4,6 +4,13 @@
   "private": true,
   "type": "module",
   "description": "Deterministic copy-integrity checksums and silent-mutation auditor for LLM outputs and tool calls.",
-  "scripts": {},
+  "scripts": {
+    "test": "npm --prefix packages/core test",
+    "scoreboard": "node packages/core/bin/copysum.mjs scoreboard --dir receipts",
+    "copysum": "node packages/core/bin/copysum.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "license": "MIT"
 }
