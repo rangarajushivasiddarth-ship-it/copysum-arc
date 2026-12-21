@@ -24,5 +24,5 @@ jobs:
           npm run scoreboard
       - name: Verify probe dry runs
         run: |
-          node test-near-ids.mjs --dry-run
-          node test-near-ids-hard.mjs --dry-run
+          node probes/test-near-ids.mjs --dry-run
+          node probes/test-near-ids-hard.mjs --dry-run

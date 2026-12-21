@@ -1,6 +1,6 @@
 {
   "name": "copysum-arc",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Deterministic copy-integrity checksums and silent-mutation auditor for LLM outputs and tool calls.",

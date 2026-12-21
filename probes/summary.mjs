@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const RECEIPTS_DIR = path.join(__dirname, "receipts");
+const RECEIPTS_DIR = path.join(__dirname, "..", "receipts");
 
 const files = fs.existsSync(RECEIPTS_DIR)
   ? fs.readdirSync(RECEIPTS_DIR).filter((f) => f.endsWith(".json")).sort()

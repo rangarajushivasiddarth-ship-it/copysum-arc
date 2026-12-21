@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { classify } from "./classifier.mjs";
+import { classify } from "../packages/core/src/classifier.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const RECEIPTS_DIR = path.join(__dirname, "receipts");
+const RECEIPTS_DIR = path.join(__dirname, "..", "receipts");
 
 // Read command-line flags like --n 100 --model foo
 const args = Object.fromEntries(

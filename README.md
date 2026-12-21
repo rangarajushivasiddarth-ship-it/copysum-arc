@@ -4,12 +4,12 @@ Zero-dependency Node.js toolkit for catching silent LLM extraction errors: cross
 
 ## Status
 
-- **`packages/core` (`@copysum-arc/core` v0.1.0):** Local ESM package and `copysum` CLI with 14 passing unit tests (`node --test`). Not yet published to npm; import directly from `./packages/core/src/index.mjs`.
+- **`packages/core` (`@copysum-arc/core` v0.1.1):** Local ESM package and `copysum` CLI with 16 passing unit & CLI tests (`node --test`). Not yet published to npm; import directly from `./packages/core/src/index.mjs`.
 - **`receipts/`:** 11 live baseline run logs from December 21, 2026 (UTC).
 
 ## Key Finding: Cross-Record Hijack
 
-In `test-near-ids-hard.mjs` (seed `202607`, 600 mixed-format lookalike entries, 50 targets, 85,121 chars), `gemini-3.1-flash-lite` at `temperature=0` returned valid JSON with `finish_reason=stop` across **4 consecutive runs** and made the **exact same swap each time** (`199/200`):
+In `probes/test-near-ids-hard.mjs` (seed `202607`, 600 mixed-format lookalike entries, 50 targets, 85,121 chars), `gemini-3.1-flash-lite` at `temperature=0` returned valid JSON with `finish_reason=stop` across **4 consecutive runs** and made the **exact same swap each time** (`199/200`):
 
 - **Target (row 403, `mode: 2` JSON line, Hyderabad):** `REF_MUKTCK` -> expected `conf: "CNF-660668"` (`uuid: f47ac10b-58cc-4372-a567-0e02ba1b980b`)
 - **Returned:** `"CNF-906181"` (`WRONG_NEIGHBOR`, edit distance `4`)
@@ -17,7 +17,7 @@ In `test-near-ids-hard.mjs` (seed `202607`, 600 mixed-format lookalike entries, 
 
 `"CNF-906181"` is valid JSON, matches the confirmation format, and appears in the prompt. Format and simple existence checks pass it; binding each value back to its owning record catches it.
 
-## Baseline Scoreboard (`node summary.mjs`)
+## Baseline Scoreboard (`node probes/summary.mjs`)
 
 | Probe | Model | Scope | Score | Latency (ms) | Status |
 | :--- | :--- | :--- | :--- | ---: | :--- |
@@ -39,7 +39,7 @@ Gemma notes: `gemma-4-26b-a4b-it` returned HTTP 503 during testing. `gemma-4-31b
 
 ```bash
 npm test
-node summary.mjs
+node probes/summary.mjs
 ```
 
 ### Record-level verification (`verifyBatch`)
@@ -104,10 +104,10 @@ npm run copysum -- verify --actual out.json --expected target.json --context row
 ## Reproduce the Live Probe
 
 ```bash
-node test-near-ids-hard.mjs --dry-run
+node probes/test-near-ids-hard.mjs --dry-run
 
 export COPYSUM_API_KEY="your-key-here"
-node test-near-ids-hard.mjs \
+node probes/test-near-ids-hard.mjs \
   --base-url "https://generativelanguage.googleapis.com/v1beta/openai" \
   --model "gemini-3.1-flash-lite" --records 600 --targets 50
 ```
@@ -116,8 +116,8 @@ node test-near-ids-hard.mjs \
 
 - `packages/core/src/` - `classifier.mjs`, `verify.mjs`, `vault.mjs`, `guard.mjs`, `index.mjs`
 - `packages/core/bin/copysum.mjs` - CLI (`verify`, `seal`, `unseal`, `scoreboard`)
-- `test-decimals.mjs`, `test-near-ids.mjs`, `test-near-ids-hard.mjs` - standalone probes
-- `classifier.mjs`, `summary.mjs`, `receipts/` - root probe helper, scoreboard, and 11 receipts
+- `probes/` - `test-decimals.mjs`, `test-near-ids.mjs`, `test-near-ids-hard.mjs`, and `summary.mjs`
+- `receipts/` - 11 live baseline JSON receipts
 
 ## License
 
