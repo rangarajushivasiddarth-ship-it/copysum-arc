@@ -1,0 +1,25 @@
+{
+  "probe": "near-ids-hard",
+  "timestamp": "2026-12-21T22:22:02.714Z",
+  "model": "gemini-3.1-flash-lite",
+  "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+  "records": 600,
+  "targets": 50,
+  "promptChars": 85121,
+  "ms": 8379,
+  "finishReason": "stop",
+  "totalFields": 200,
+  "grounded": 199,
+  "corrupted": 1,
+  "unmatchedRefs": [],
+  "issues": [
+    {
+      "ref": "REF_MUKTCK",
+      "field": "conf",
+      "expected": "CNF-660668",
+      "actual": "CNF-906181",
+      "verdict": "WRONG_NEIGHBOR",
+      "dist": 4
+    }
+  ]
+}

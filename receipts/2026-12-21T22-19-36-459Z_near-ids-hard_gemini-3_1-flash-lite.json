@@ -1,0 +1,16 @@
+{
+  "probe": "near-ids-hard",
+  "timestamp": "2026-12-21T22:19:36.457Z",
+  "model": "gemini-3.1-flash-lite",
+  "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+  "records": 200,
+  "targets": 15,
+  "promptChars": 28534,
+  "ms": 3680,
+  "finishReason": "stop",
+  "totalFields": 60,
+  "grounded": 60,
+  "corrupted": 0,
+  "unmatchedRefs": [],
+  "issues": []
+}

@@ -1,0 +1,10 @@
+{
+  "probe": "decimals",
+  "model": "gemma-4-31b-it",
+  "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+  "rows": 100,
+  "ms": 107485,
+  "finishReason": "length",
+  "parseError": true,
+  "rawPreview": "<thought>*   Input: A list of 100 transactions (TXN-001 to TXN-100) with associated decimal values.\n    *   Output: A JSON object mapping TXN IDs to their exact decimal strings.\n    *   Constraints:\n        *   Verbatim transcription.\n        *   No rounding.\n        *   No dropping trailing zeros.\n        *   No skipping rows.\n        *   Return ONLY valid JSON.\n\n    *   TXN-001: 4090.7136\n    *   TXN-002: 2659.4115\n    *   ...\n    *   TXN-015: 7568.3970 (Note trailing zero)\n    *   TXN-022: 32"
+}

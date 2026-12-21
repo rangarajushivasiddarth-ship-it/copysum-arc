@@ -1,0 +1,12 @@
+{
+  "probe": "decimals",
+  "timestamp": "2026-12-21T22:06:27.950Z",
+  "model": "gemini-3.1-flash-lite",
+  "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+  "rows": 100,
+  "ms": 4745,
+  "finishReason": "stop",
+  "grounded": 100,
+  "corrupted": 0,
+  "issues": []
+}
