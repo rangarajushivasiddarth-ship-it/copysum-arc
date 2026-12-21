@@ -26,6 +26,45 @@ export function createVault(options = {}) {
   const exactTokenRe = new RegExp(`^\\[\\[${prefix}_(\\d{3,})_([0-9A-Z])\\]\\]$`);
   const scanTokenRe = new RegExp(`\\[\\[${prefix}_[^\\]]+\\]\\]`, "g");
 
+  if (options.state !== undefined) {
+    const s = options.state;
+    if (!s || typeof s !== "object" || !Array.isArray(s.entries)) {
+      throw new TypeError("options.state must be an object with an entries array");
+    }
+    if (s.prefix !== undefined && s.prefix !== prefix) {
+      throw new TypeError(`options.state.prefix "${s.prefix}" does not match "${prefix}"`);
+    }
+    for (const pair of s.entries) {
+      if (!Array.isArray(pair) || pair.length !== 2) {
+        throw new TypeError("Each state entry must be a [token, value] pair");
+      }
+      const token = String(pair[0]);
+      const value = String(pair[1]);
+      if (value === "") {
+        throw new TypeError("Vault state values must be non-empty");
+      }
+      const match = token.match(exactTokenRe);
+      if (!match) {
+        throw new Error(`Invalid alias token in vault state: ${token}`);
+      }
+      const [, numStr, check] = match;
+      const expectedCheck = computeCheckChar(`${prefix}_${numStr}`);
+      if (check !== expectedCheck) {
+        throw new Error(`Checksum mismatch in vault state for ${token}`);
+      }
+      if (tokenToValue.has(token) || valueToToken.has(value)) {
+        throw new Error(`Duplicate entry in vault state for ${token}`);
+      }
+      tokenToValue.set(token, value);
+      valueToToken.set(value, token);
+      const n = Number(numStr);
+      if (n > counter) counter = n;
+    }
+    if (Number.isInteger(s.counter) && s.counter > counter) {
+      counter = s.counter;
+    }
+  }
+
   function seal(raw) {
     if (raw === undefined || raw === null || String(raw) === "") {
       throw new TypeError("value to seal must be non-empty");
@@ -110,5 +149,14 @@ export function createVault(options = {}) {
     return { size: tokenToValue.size, prefix };
   }
 
-  return { seal, sealText, unseal, unsealText, unsealBatch, stats };
+  function toJSON() {
+    return {
+      version: 1,
+      prefix,
+      counter,
+      entries: [...tokenToValue.entries()],
+    };
+  }
+
+  return { seal, sealText, unseal, unsealText, unsealBatch, toJSON, stats };
 }

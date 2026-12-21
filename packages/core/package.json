@@ -4,11 +4,15 @@
   "description": "Record-level verbatim verification and checksummed alias vault for LLM structured extraction.",
   "type": "module",
   "main": "./src/index.mjs",
+  "bin": {
+    "copysum": "./bin/copysum.mjs"
+  },
   "exports": {
     ".": "./src/index.mjs",
     "./classifier": "./src/classifier.mjs",
     "./verify": "./src/verify.mjs",
-    "./vault": "./src/vault.mjs"
+    "./vault": "./src/vault.mjs",
+    "./guard": "./src/guard.mjs"
   },
   "files": [
     "src"

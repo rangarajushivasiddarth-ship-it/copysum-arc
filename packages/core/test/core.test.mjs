@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { classify, verifyBatch, createVault } from "../src/index.mjs";
+import { classify, verifyBatch, createVault, createGuard } from "../src/index.mjs";
 
 describe("classify re-export", () => {
   it("marks an exact match as GROUNDED", () => {
@@ -139,5 +139,57 @@ describe("createVault", () => {
 
   it("throws TypeError on invalid prefix", () => {
     assert.throws(() => createVault({ prefix: "lowercase" }), TypeError);
+  });
+});
+
+describe("createGuard", () => {
+  const contextRows = [
+    { ref: "REF_MUKTCK", conf: "CNF-660668" },
+    { ref: "REF_JUNYBH", conf: "CNF-906181" },
+  ];
+
+  it("seals context rows, rewrites raw text, and passes valid output", () => {
+    const guard = createGuard({ keyField: "ref", sealFields: ["conf"], contextRows });
+    const raw = "REF_MUKTCK conf=CNF-660668 | REF_JUNYBH conf=CNF-906181";
+    const sealed = guard.sealText(raw);
+    assert.equal(sealed.includes("CNF-660668"), false);
+    assert.equal(sealed.includes("CNF-906181"), false);
+    assert.equal(guard.stats().size, 2);
+
+    const res = guard.inspect([guard.sealedRows[0]], [contextRows[0]]);
+    assert.equal(res.ok, true);
+    assert.equal(res.verdict, "PASS");
+    assert.deepEqual(res.vaultErrors, []);
+    assert.equal(res.unsealedRows[0].conf, "CNF-660668");
+  });
+
+  it("catches valid neighbor alias placed on the wrong record", () => {
+    const guard = createGuard({ keyField: "ref", sealFields: ["conf"], contextRows });
+    const res = guard.inspect(
+      [{ ref: "REF_MUKTCK", conf: guard.sealedRows[1].conf }],
+      [contextRows[0]]
+    );
+    assert.equal(res.ok, false);
+    assert.equal(res.verdict, "FAIL");
+    assert.deepEqual(res.vaultErrors, []);
+    assert.equal(res.report.issues[0].verdict, "WRONG_NEIGHBOR");
+    assert.deepEqual(res.report.issues[0].actualOwner, ["REF_JUNYBH"]);
+  });
+
+  it("fails closed on corrupted alias and reports missing target rows", () => {
+    const guard = createGuard({ keyField: "ref", sealFields: ["conf"], contextRows });
+    const res = guard.inspect(
+      [{ ref: "REF_MUKTCK", conf: "[[ARC_002_5]]" }],
+      contextRows
+    );
+    assert.equal(res.ok, false);
+    assert.equal(res.verdict, "FAIL");
+    assert.equal(res.vaultErrors[0].reason, "CHECKSUM_MISMATCH");
+    assert.deepEqual(res.report.missingKeys, ["REF_JUNYBH"]);
+  });
+
+  it("throws TypeError on invalid options", () => {
+    assert.throws(() => createGuard({ contextRows }), TypeError);
+    assert.throws(() => createGuard({ keyField: "ref", contextRows: "bad" }), TypeError);
   });
 });
