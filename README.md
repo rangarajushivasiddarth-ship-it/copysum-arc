@@ -49,8 +49,8 @@ Run `node probes/summary.mjs` to print all 12 saved JSON receipts:
 
 Same seed (`202607`), same endpoint (`generativelanguage.googleapis.com/v1beta/openai`), same `gemini-3.1-flash-lite` at `temperature=0`, with `order_id`, `uuid`, and `conf` sealed into `[[ARC_###_X]]` tags (`1,800` aliases, `leaked=0`, prompt shortened from `85,121` to `74,710` chars):
 
-- **Attempt 1:** `184/200` (`6392 ms`, `vaultErrors=0`, `finish_reason=stop`) — guard flagged `FAIL` and triggered 1 retry using a secret-free hint naming only the failing keys/fields.
-- **Attempt 2:** `197/200` (`5934 ms`, `vaultErrors=0`, `finish_reason=stop`) — errors dropped from `16` to `3`, all on one row (`REF_DPLLYR`), where the model pulled `order_id`, `uuid`, and `conf` from `REF_UBGFMD`. Final verdict: **`FAIL` (blocked, with `actualOwner: ["REF_UBGFMD"]`)**.
+- **Attempt 1:** `184/200` (`6392 ms`, `vaultErrors=0`, `finish_reason=stop`) â€” guard flagged `FAIL` and triggered 1 retry using a secret-free hint naming only the failing keys/fields.
+- **Attempt 2:** `197/200` (`5934 ms`, `vaultErrors=0`, `finish_reason=stop`) â€” errors dropped from `16` to `3`, all on one row (`REF_DPLLYR`), where the model pulled `order_id`, `uuid`, and `conf` from `REF_UBGFMD`. Final verdict: **`FAIL` (blocked, with `actualOwner: ["REF_UBGFMD"]`)**.
 
 **Honest takeaway:**
 - **Checksums alone do not stop neighbor swaps.** The model copied every alias check digit cleanly (`vaultErrors=0`), yet still pasted another row's valid alias onto `REF_DPLLYR`. Ownership verification (`verifyBatch`) is what caught it.
@@ -64,7 +64,7 @@ Same seed (`202607`), same endpoint (`generativelanguage.googleapis.com/v1beta/o
 
 ---
 
-## Quick Start (Node.js — Works With Any AI)
+## Quick Start (Node.js â€” Works With Any AI)
 
 ```bash
 npm test
@@ -163,7 +163,7 @@ copysum scoreboard [--dir receipts] [--json]
 copysum serve [--host 127.0.0.1] [--port 4318]
 ```
 
-Exit codes: `0` pass/success, `1` verification or checksum failure (fail-closed — `unseal` writes no `--out` file), `2` usage or runtime error.
+Exit codes: `0` pass/success, `1` verification or checksum failure (fail-closed â€” `unseal` writes no `--out` file), `2` usage or runtime error.
 
 ---
 
@@ -185,13 +185,13 @@ node probes/test-near-ids-hard.mjs \
 
 ## Failure Verdicts (`classify`)
 
-`GROUNDED` · `MISSING` · `STRUCTURAL_MANGLE` · `PREFIX_TRUNCATION` · `WRONG_NEIGHBOR` · `AMBIGUOUS_MUTATION` · `SILENT_MUTATION` · `FABRICATED`
+`GROUNDED` Â· `MISSING` Â· `STRUCTURAL_MANGLE` Â· `PREFIX_TRUNCATION` Â· `WRONG_NEIGHBOR` Â· `AMBIGUOUS_MUTATION` Â· `SILENT_MUTATION` Â· `FABRICATED`
 
 ## Repository Layout
 
-- `packages/core/src/` — `classifier.mjs`, `verify.mjs`, `vault.mjs`, `guard.mjs`, `runner.mjs`, `server.mjs`, `index.mjs`, `index.d.ts`
-- `packages/core/bin/copysum.mjs` — CLI entrypoint
-- `packages/core/test/` — unit, CLI, runner, and local HTTP server tests (`20/20`)
-- `probes/` — `test-decimals.mjs`, `test-near-ids.mjs`, `test-near-ids-hard.mjs`, `summary.mjs`
-- `receipts/` — 12 live benchmark JSON receipts
-- `llms.txt` — compact integration guide for coding assistants
+- `packages/core/src/` â€” `classifier.mjs`, `verify.mjs`, `vault.mjs`, `guard.mjs`, `runner.mjs`, `server.mjs`, `index.mjs`, `index.d.ts`
+- `packages/core/bin/copysum.mjs` â€” CLI entrypoint
+- `packages/core/test/` â€” unit, CLI, runner, and local HTTP server tests (`20/20`)
+- `probes/` â€” `test-decimals.mjs`, `test-near-ids.mjs`, `test-near-ids-hard.mjs`, `summary.mjs`
+- `receipts/` â€” 12 live benchmark JSON receipts
+- `llms.txt` â€” compact integration guide for coding assistants
