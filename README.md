@@ -6,6 +6,17 @@ JSON schema validators are happy as long as the output looks like a real ID. `co
 
 It is a zero-dependency Node.js ESM (`>=20`) toolkit with a CLI, TypeScript types (`index.d.ts`), and a local HTTP server (`copysum serve`). It works with any model (OpenAI, Claude, Gemini, Groq, Ollama, or plain `fetch`) because it wraps your model call instead of tying into one provider. Includes standalone probes and 12 live JSON receipts.
 
+Tested on `gemini-3.1-flash-lite` (600 row table, 50 target keys per run):
+
+| Mode | Passed | What happened |
+| :--- | :--- | :--- |
+| Raw IDs (baseline) | **199/200** | 4 `WRONG_NEIGHBOR` swaps logged |
+| Sequential alias tags (`[[ARC_001_5]]`), Attempt 1 | **184/200** | Dropped first-try accuracy |
+| Sequential alias tags + retry | **197/200** | **0 vault errors** (bad rows blocked) |
+
+Run the 600 row probe locally with no API key: `node probes/test-near-ids-hard.mjs --dry-run`
+
+
 ## Install
 
 ```bash
