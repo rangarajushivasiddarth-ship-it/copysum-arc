@@ -18,6 +18,10 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - name: Run unit tests
         run: npm test
+      - name: Run classifier self-test
+        run: node packages/core/src/classifier.mjs
+      - name: Type-check declarations
+        run: npx --yes -p typescript tsc --noEmit --skipLibCheck packages/core/src/index.d.ts
       - name: Smoke test CLI and scoreboard
         run: |
           npm run copysum -- --help
@@ -26,3 +30,6 @@ jobs:
         run: |
           node probes/test-near-ids.mjs --dry-run
           node probes/test-near-ids-hard.mjs --dry-run
+          node probes/test-near-ids-hard.mjs --records 600 --targets 50 --guard --dry-run
+          node probes/test-near-ids-rowhash.mjs --records 600 --targets 50 --dry-run
+          node probes/test-near-ids-rowhash.mjs --records 600 --targets 50 --keyless --dry-run

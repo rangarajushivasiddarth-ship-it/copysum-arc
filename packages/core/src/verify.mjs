@@ -5,6 +5,30 @@ function toTrimmedString(val) {
   return String(val).trim();
 }
 
+function normNum(val) {
+  return String(val ?? "").replace(/[$,\s]/g, "").trim();
+}
+
+function findClosestRowDist(targetIdxs, ownerKeys, keyIndices) {
+  if (!targetIdxs || targetIdxs.length === 0 || !ownerKeys || ownerKeys.length === 0) {
+    return null;
+  }
+  let best = null;
+  for (const tIdx of targetIdxs) {
+    for (const ownerKey of ownerKeys) {
+      const oIdxs = keyIndices.get(ownerKey);
+      if (!oIdxs) continue;
+      for (const oIdx of oIdxs) {
+        const d = oIdx - tIdx;
+        if (best === null || Math.abs(d) < Math.abs(best)) {
+          best = d;
+        }
+      }
+    }
+  }
+  return best;
+}
+
 export function verifyBatch(actualRows, targetRows, options = {}) {
   if (!Array.isArray(actualRows)) {
     throw new TypeError("actualRows must be an array");
@@ -32,12 +56,27 @@ export function verifyBatch(actualRows, targetRows, options = {}) {
         ? Object.keys(targetRows[0]).filter((k) => k !== keyField)
         : [];
 
+  // Map each key to its source-log index(es) for row-distance reporting
+  const keyIndices = new Map();
+  for (let i = 0; i < contextRows.length; i++) {
+    const row = contextRows[i];
+    if (!row || typeof row !== "object") continue;
+    const ownerKey = toTrimmedString(row[keyField]);
+    if (!ownerKey) continue;
+    if (!keyIndices.has(ownerKey)) keyIndices.set(ownerKey, []);
+    keyIndices.get(ownerKey).push(i);
+  }
+
   // Build value pools and owner lookup from all context rows (e.g., all 600 logs)
   const pools = {};
   const ownerMaps = {};
+  const normOwnerMaps = {};
   for (const field of checkFields) {
     const poolSet = new Set();
     const ownerMap = new Map();
+    const useNorm = normSet.has(field);
+    const normOwnerMap = useNorm ? new Map() : null;
+
     for (const row of contextRows) {
       if (!row || typeof row !== "object") continue;
       const val = toTrimmedString(row[field]);
@@ -48,10 +87,20 @@ export function verifyBatch(actualRows, targetRows, options = {}) {
         if (!ownerMap.has(val)) ownerMap.set(val, []);
         const list = ownerMap.get(val);
         if (!list.includes(ownerKey)) list.push(ownerKey);
+
+        if (normOwnerMap) {
+          const nVal = normNum(val);
+          if (nVal) {
+            if (!normOwnerMap.has(nVal)) normOwnerMap.set(nVal, []);
+            const nList = normOwnerMap.get(nVal);
+            if (!nList.includes(ownerKey)) nList.push(ownerKey);
+          }
+        }
       }
     }
     pools[field] = [...poolSet];
     ownerMaps[field] = ownerMap;
+    if (normOwnerMap) normOwnerMaps[field] = normOwnerMap;
   }
 
   const targetKeys = new Set(
@@ -112,8 +161,21 @@ export function verifyBatch(actualRows, targetRows, options = {}) {
           dist: check.dist,
         };
         if (check.verdict === "WRONG_NEIGHBOR") {
-          const owners = ownerMaps[field].get(issue.actual) || [];
-          issue.actualOwner = owners.filter((o) => o !== key);
+          let owners = ownerMaps[field].get(issue.actual) || [];
+          if (owners.length === 0 && normOwnerMaps[field]) {
+            owners = normOwnerMaps[field].get(normNum(issue.actual)) || [];
+          }
+          const otherOwners = owners.filter((o) => o !== key);
+          issue.actualOwner = otherOwners;
+          const rowDist = findClosestRowDist(
+            keyIndices.get(key),
+            otherOwners,
+            keyIndices
+          );
+          if (rowDist !== null) {
+            issue.rowDist = rowDist;
+            issue.absRowDist = Math.abs(rowDist);
+          }
         }
         issues.push(issue);
       }

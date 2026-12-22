@@ -1,0 +1,119 @@
+{
+  "probe": "near-ids-rowhash-keyless",
+  "mode": "rowhash-keyless",
+  "keyless": true,
+  "retryMode": "shuffle-isolate",
+  "temp": 0,
+  "retryTemp": 0,
+  "timestamp": "2026-12-22T18:38:54.354Z",
+  "model": "gemini-3.1-flash-lite",
+  "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+  "records": 600,
+  "targets": 50,
+  "hashFields": [
+    "city",
+    "amount",
+    "order_id"
+  ],
+  "hashLen": 8,
+  "maxRetries": 1,
+  "promptChars": 86771,
+  "ms": 12534,
+  "finishReason": "stop",
+  "attempts": 2,
+  "verdict": "FAIL",
+  "parseError": false,
+  "sticky": false,
+  "stickyIssues": [],
+  "firstAttempt": {
+    "verdict": "FAIL",
+    "grounded": 196,
+    "totalFields": 200,
+    "corrupted": 4,
+    "hashesPassed": 50,
+    "hashTotal": 50,
+    "parseError": false
+  },
+  "attemptLog": [
+    {
+      "attempt": 1,
+      "requestedTargets": 50,
+      "temp": 0,
+      "ms": 11042,
+      "finishReason": "stop",
+      "retryStrategy": "initial",
+      "verdict": "FAIL",
+      "grounded": 196,
+      "totalFields": 200,
+      "hashesPassed": 50,
+      "hashesChecked": 50,
+      "corrupted": 4,
+      "parseError": false,
+      "sticky": false
+    },
+    {
+      "attempt": 2,
+      "requestedTargets": 1,
+      "temp": 0,
+      "ms": 1492,
+      "finishReason": "stop",
+      "retryStrategy": "hint",
+      "verdict": "FAIL",
+      "grounded": 197,
+      "totalFields": 200,
+      "hashesPassed": 50,
+      "hashesChecked": 50,
+      "corrupted": 3,
+      "parseError": false,
+      "sticky": false
+    }
+  ],
+  "totalFields": 200,
+  "grounded": 197,
+  "corrupted": 3,
+  "hashesPassed": 50,
+  "hashTotal": 50,
+  "refMismatches": [],
+  "issues": [
+    {
+      "hash": "94e13eb6",
+      "field": "uuid",
+      "expected": "f47ac10b-58cc-4372-a567-0e02b1b90b1b",
+      "actual": "f47ac10b-58cc-4372-a567-0e02b1bb0068",
+      "verdict": "WRONG_NEIGHBOR",
+      "dist": 4,
+      "actualOwner": [
+        "a2ff6714"
+      ],
+      "rowDist": -104,
+      "absRowDist": 104
+    },
+    {
+      "hash": "94e13eb6",
+      "field": "amount",
+      "expected": "4982.80",
+      "actual": "4926.33",
+      "verdict": "WRONG_NEIGHBOR",
+      "dist": 4,
+      "actualOwner": [
+        "c4d9029a",
+        "a2ff6714"
+      ],
+      "rowDist": -104,
+      "absRowDist": 104
+    },
+    {
+      "hash": "94e13eb6",
+      "field": "conf",
+      "expected": "CNF-061988",
+      "actual": "CNF-618019",
+      "verdict": "WRONG_NEIGHBOR",
+      "dist": 5,
+      "actualOwner": [
+        "a795dff2"
+      ],
+      "rowDist": -412,
+      "absRowDist": 412
+    }
+  ]
+}

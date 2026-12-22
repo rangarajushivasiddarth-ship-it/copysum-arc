@@ -1,5 +1,6 @@
 import http from "node:http";
 import { verifyBatch } from "./verify.mjs";
+import { attachRowHashes, verifyRowHashes } from "./row-hash.mjs";
 import { createVault } from "./vault.mjs";
 
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
@@ -82,10 +83,17 @@ export function createCopysumServer() {
     const pathname = new URL(req.url || "/", "http://127.0.0.1").pathname;
 
     if (req.method === "GET" && pathname === "/health") {
-      return sendJson(res, 200, { ok: true, service: "copysum-arc", version: "2.0.0" });
+      return sendJson(res, 200, { ok: true, service: "copysum-arc", version: "2.1.0" });
     }
 
-    const routes = new Set(["/seal", "/unseal", "/verify", "/guard/inspect"]);
+    const routes = new Set([
+      "/seal",
+      "/unseal",
+      "/verify",
+      "/guard/inspect",
+      "/hash/attach",
+      "/hash/verify",
+    ]);
     if (!routes.has(pathname)) {
       return sendJson(res, 404, { ok: false, error: `Not found: ${pathname}` });
     }
@@ -176,8 +184,39 @@ export function createCopysumServer() {
           report,
         });
       }
+
+      if (pathname === "/hash/attach") {
+        const hashField = body.hashField ?? "row_hash";
+        const length = body.length ?? 8;
+        try {
+          const rows = attachRowHashes(body.rows, {
+            hashFields: body.hashFields,
+            hashField,
+            length,
+          });
+          return sendJson(res, 200, { ok: true, rows, hashField, length });
+        } catch (err) {
+          if (err instanceof Error && err.message.startsWith("Hash collision")) {
+            return sendJson(res, 422, { ok: false, error: err.message });
+          }
+          throw err;
+        }
+      }
+
+      if (pathname === "/hash/verify") {
+        const report = verifyRowHashes(body.extractedRows, body.sourceRows, {
+          hashFields: body.hashFields,
+          checkFields: body.checkFields,
+          targetRows: body.targetRows,
+          hashField: body.hashField,
+          length: body.length,
+          allowNumericNorm: body.allowNumericNorm,
+        });
+        return sendJson(res, report.ok ? 200 : 422, report);
+      }
     } catch (err) {
-      const status = err.status || (err instanceof TypeError ? 400 : 500);
+      const status =
+        err.status || (err instanceof TypeError || err instanceof RangeError ? 400 : 500);
       return sendJson(res, status, { ok: false, error: err.message });
     }
   });

@@ -39,7 +39,8 @@ export function isStructuralMangle(val) {
 
 // Cleans currency symbols and commas so "1,029.30" matches "1029.3"
 function canonicalNumber(val) {
-  const s = String(val).trim().replace(/^[$€£₹]/, "").replace(/,/g, "");
+  if (val === undefined || val === null) return null;
+  const s = String(val).trim().replace(/^[$\u20AC\u00A3\u20B9]\s*/, "").replace(/,/g, "");
   if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
   return Number(s).toFixed(4);
 }
@@ -56,15 +57,17 @@ export function classify(actualRaw, expectedRaw, allAnchors = [], allowNumericNo
   if (isStructuralMangle(actual)) {
     return { verdict: "STRUCTURAL_MANGLE", dist: damerauLevenshtein(actual, expected) };
   }
+  const ca = allowNumericNorm ? canonicalNumber(actual) : null;
   if (allowNumericNorm) {
-    const ca = canonicalNumber(actual);
     const ce = canonicalNumber(expected);
     if (ca !== null && ce !== null && ca === ce) return { verdict: "GROUNDED", dist: 0 };
   }
   if (actual.length >= 4 && expected.startsWith(actual)) {
     return { verdict: "PREFIX_TRUNCATION", dist: expected.length - actual.length };
   }
-  if (allAnchors.includes(actual)) {
+  const matchesNormalizedAnchor =
+    ca !== null && allAnchors.some((a) => canonicalNumber(a) === ca);
+  if (allAnchors.includes(actual) || matchesNormalizedAnchor) {
     return { verdict: "WRONG_NEIGHBOR", dist: damerauLevenshtein(actual, expected) };
   }
 
@@ -84,6 +87,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     ["Exact match", "ord_849201", "ord_849201", false],
     ["Formatted number", "1,029.30", "1029.3", true],
     ["Wrong neighbor ID", "ord_849202", "ord_849201", false],
+    ["Wrong neighbor currency", "$1,029.30", "999.00", true],
     ["1-char UUID flip", "f47ac10d-58cc-4372-a567-0e02b2c3d479", "f47ac10b-58cc-4372-a567-0e02b2c3d479", false],
     ["Ambiguous neighbor flip", "ord_849203", "ord_849201", false],
     ["Date mangle", "2020-06-00", "2026-06-26", false],

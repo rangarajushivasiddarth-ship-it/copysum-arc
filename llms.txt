@@ -1,26 +1,45 @@
-# copysum-arc (v2.0.0)
+# copysum-arc (v2.1.0)
 
 > Zero-dependency Node.js ESM (`>=20`) toolkit, CLI, and local HTTP server for catching silent row-swaps (`WRONG_NEIGHBOR`), mutations, and corrupted IDs in LLM-extracted JSON. Works with any model or provider.
 
 ## Core API (`packages/core/src/index.mjs`, types in `packages/core/src/index.d.ts`)
-- `classify(actualRaw, expectedRaw, allAnchors?, allowNumericNorm?)` -> `{ verdict, dist }`
-- `verifyBatch(actualRows, targetRows, { keyField, fields?, allowNumericNorm?, contextRows? })` -> `{ ok, verdict, checked, passed, missingKeys, duplicateKeys, unmatchedKeys, issues }` (`WRONG_NEIGHBOR` issues include `actualOwner: string[]`)
+- `classify(actualRaw, expectedRaw, allAnchors?, allowNumericNorm?)` -> `{ verdict, dist }` (`allowNumericNorm` checks canonical `Number(s).toFixed(4)` for both `GROUNDED` and `WRONG_NEIGHBOR`; use only on decimal amounts, not long IDs)
+- `verifyBatch(actualRows, targetRows, { keyField, fields?, allowNumericNorm?, contextRows? })` -> `{ ok, verdict, checked, passed, missingKeys, duplicateKeys, unmatchedKeys, issues }` (`WRONG_NEIGHBOR` includes `actualOwner: string[]`, plus signed `rowDist` and `absRowDist` relative to `contextRows`)
 - `createVault({ prefix?, state? })` -> `{ seal, sealText, unseal, unsealText, unsealBatch, toJSON, stats }` (fail-closed checksummed tags like `[[ARC_001_5]]`)
 - `createGuard({ keyField, fields?, sealFields?, allowNumericNorm?, prefix?, contextRows? })` -> `{ sealedRows, sealText, inspect, stats }`
+- `computeRowHash(row, hashFields, { length? })` -> `string` (lowercase SHA-256 hex prefix, default `length = 8`, range `4..64`)
+- `attachRowHashes(rows, { hashFields, hashField?, length? })` -> `object[]` (default `hashField = "row_hash"`; throws on collisions)
+- `verifyRowHashes(extractedRows, sourceRows, { hashFields, checkFields?, targetRows?, hashField?, length?, allowNumericNorm? })` -> `{ ok, verdict, hashField, length, hashesChecked, hashesPassed, checked, passed, issues }` (fail-closed; verdicts: `INVALID_OUTPUT`, `EMPTY_OUTPUT`, `HASH_COLLISION`, `UNKNOWN_TARGET`, `MISSING_HASH`, `DUPLICATE_HASH`, `UNKNOWN_HASH`, `WRONG_TARGET_HASH` with `sourceIndex`, `MISSING_ROW`, plus `classify` verdicts on `checkFields` with `actualOwner?`, `rowDist?`, `absRowDist?` on `WRONG_NEIGHBOR`)
 - `extractJsonArray(text)` -> `object[] | null`
-- `runGuarded({ keyField, fields?, sealFields?, allowNumericNorm?, prefix?, contextRows, targetRows, promptText?, callModel, maxRetries? })` -> `Promise<{ ok, verdict, attempts, parseError, vaultErrors, unsealedRows, report, history, stats, sealedPrompt }>`
+- `runGuarded({ keyField?, hashFields?, hashField?, hashLen?, fields?, sealFields?, allowNumericNorm?, prefix?, contextRows, targetRows, promptText?, callModel, maxRetries?, mergePartialRetry? })` -> `Promise<{ attempt, mode, ok, verdict, parseError, vaultErrors, unsealedRows, report, sticky, stickyIssues, retryRows, attempts, sealedPrompt, stats, history }>` (supports `key` or opt-in `row-hash` mode, exact-signature `sticky` detection, sealed `retryRows`, and opt-in `mergePartialRetry`)
 - `createCopysumServer()` / `startServer({ host = "127.0.0.1", port = 4318 })`
 
 ## HTTP Server (`copysum serve --port 4318`, loopback-only, stateless, 5 MB limit)
-- `GET /health`
+- `GET /health` -> `{ ok: true, service: "copysum-arc", version: "2.1.0" }`
 - `POST /seal` (`{ rows, fields }` or `{ text, values }`, optional `prefix`, `vault`)
 - `POST /unseal` (`{ rows, vault }` or `{ text, vault }`, optional `fields`) -> `200` or `422`
 - `POST /verify` (`{ actual, expected, keyField, fields?, allowNumericNorm?, contextRows? }`) -> `200`
 - `POST /guard/inspect` (`{ modelRows, targetRows, vault, keyField, fields?, sealFields?, allowNumericNorm?, contextRows? }`) -> `200` (`PASS`) or `422` (`FAIL`)
+- `POST /hash/attach` (`{ rows, hashFields, hashField?, length? }`) -> `200`, `400` on invalid config, `422` on collision
+- `POST /hash/verify` (`{ extractedRows, sourceRows, hashFields, checkFields?, targetRows?, hashField?, length?, allowNumericNorm? }`) -> `200` (`PASS`) or `422` (`FAIL`)
 
 ## CLI (`packages/core/bin/copysum.mjs`)
-- `copysum verify`, `copysum seal`, `copysum unseal`, `copysum scoreboard`, `copysum serve`
+- `copysum verify` (`--key <field>` or `--hash-fields a,b`, optional `--hash-field`, `--hash-len`, `--vault`, `--seal-fields`, `--allow-numeric-norm`, `--context`)
+- `copysum hash`, `copysum seal`, `copysum unseal`, `copysum scoreboard` (`a1`, `swaps`, `swapDist`, `attempts`), `copysum serve`
 - Exit codes: `0` pass, `1` fail-closed/verification failure, `2` usage/runtime error.
 
-## Key Engineering Note
-Checksums detect corrupted alias tokens (`CHECKSUM_MISMATCH`), NOT a valid neighbor alias pasted onto the wrong record. Keep ownership verification (`verifyBatch` / `createGuard` / `runGuarded`) enabled. In the 600r/50t `gemini-3.1-flash-lite` benchmark (`receipts/`), sequential aliases lowered Attempt 1 accuracy (`199/200` baseline vs `184/200` -> `197/200` guarded, `vaultErrors=0`, `verdict=FAIL`), so `verifyBatch` on raw IDs is recommended when swap detection without prompt rewriting is preferred.
+## Key Engineering Notes & Limits
+- Checksums catch corrupted alias tokens (`CHECKSUM_MISMATCH`), not valid neighbor aliases placed on the wrong record; keep ownership verification enabled.
+- `dist` from `classify()` is string edit distance; `rowDist`/`absRowDist` in `verifyBatch`/`verifyRowHashes` is signed/absolute row-line distance in canonical `contextRows` order.
+- `sticky` flags exact repeated `(anchor, field, verdict, actual)` tuples; a row that fails twice with *different* wrong values reports `sticky: false`.
+- `hashesPassed: 50/50` means all 50 returned `row_hash` tags were valid and distinct, not that the fields beside them matched.
+- Without a unique `keyField` or collision-free `hashFields`, verification degrades to shape checking.
+- In `receipts/` (17 runs, `gemini-3.1-flash-lite`, `600r/50t`, seed `202607`, `temp=0`):
+  - Raw Attempt-1 baseline across 6 runs: `1194/1200` grounded (`6` errors in `1200` fields / `0.5%`).
+  - `raw/hint` retry repeated `REF_MUKTCK.conf` (`rowDist=52`, `sticky=true`, `199/200`, `20304 ms`).
+  - `raw/shuffle-isolate` cleared Attempt 1's single error in `1376 ms` (`200/200`, `10736 ms` total).
+  - Sequential alias tags (`[[ARC_001_5]]`) lowered Attempt 1 (`184/200` -> `197/200` guarded, `vaultErrors=0`, `dist=1` swap blocked).
+  - Non-keyless `row_hash` (`ref` kept, `n=1`) scored `200/200` (`10926 ms`).
+  - Keyless `row_hash` (`ref` removed, 2 runs) kept `50/50` hashes intact yet failed `94e13eb6` (`196/200` -> `197/200`, `rowDist=-104` / `-412`, `sticky=false`), caught loudly.
+- `normNum()` inside `verify.mjs`/`row-hash.mjs` strips `[$,\s]` for `actualOwner` lookup (narrower than `canonicalNumber()`'s `€`/`£`/`₹`/trailing-zero handling).
+- `packages/core/package.json` defines `"types"` for root entry `"."` only; deep subpath imports lack separate `.d.ts` maps.

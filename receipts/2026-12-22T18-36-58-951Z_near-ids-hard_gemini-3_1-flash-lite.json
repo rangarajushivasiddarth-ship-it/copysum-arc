@@ -1,0 +1,95 @@
+{
+  "probe": "near-ids-hard",
+  "mode": "raw",
+  "retryMode": "hint",
+  "temp": 0,
+  "retryTemp": 0,
+  "timestamp": "2026-12-22T18:36:58.914Z",
+  "model": "gemini-3.1-flash-lite",
+  "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+  "records": 600,
+  "targets": 50,
+  "maxRetries": 1,
+  "promptChars": 85121,
+  "ms": 20304,
+  "finishReason": "stop",
+  "attempts": 2,
+  "verdict": "FAIL",
+  "parseError": false,
+  "sticky": true,
+  "stickyIssues": [
+    {
+      "key": "REF_MUKTCK",
+      "field": "conf",
+      "expected": "CNF-660668",
+      "actual": "CNF-906181",
+      "verdict": "WRONG_NEIGHBOR",
+      "dist": 4,
+      "actualOwner": [
+        "REF_JUNYBH"
+      ],
+      "rowDist": 52,
+      "absRowDist": 52
+    }
+  ],
+  "firstAttempt": {
+    "verdict": "FAIL",
+    "grounded": 199,
+    "totalFields": 200,
+    "corrupted": 1,
+    "vaultErrors": 0,
+    "parseError": false
+  },
+  "attemptLog": [
+    {
+      "attempt": 1,
+      "requestedTargets": 50,
+      "temp": 0,
+      "ms": 9141,
+      "finishReason": "stop",
+      "retryStrategy": "initial",
+      "verdict": "FAIL",
+      "grounded": 199,
+      "totalFields": 200,
+      "corrupted": 1,
+      "vaultErrors": 0,
+      "parseError": false,
+      "sticky": false
+    },
+    {
+      "attempt": 2,
+      "requestedTargets": 50,
+      "temp": 0,
+      "ms": 11163,
+      "finishReason": "stop",
+      "retryStrategy": "hint",
+      "verdict": "FAIL",
+      "grounded": 199,
+      "totalFields": 200,
+      "corrupted": 1,
+      "vaultErrors": 0,
+      "parseError": false,
+      "sticky": true
+    }
+  ],
+  "totalFields": 200,
+  "grounded": 199,
+  "corrupted": 1,
+  "vaultErrors": [],
+  "unmatchedRefs": [],
+  "issues": [
+    {
+      "key": "REF_MUKTCK",
+      "field": "conf",
+      "expected": "CNF-660668",
+      "actual": "CNF-906181",
+      "verdict": "WRONG_NEIGHBOR",
+      "dist": 4,
+      "actualOwner": [
+        "REF_JUNYBH"
+      ],
+      "rowDist": 52,
+      "absRowDist": 52
+    }
+  ]
+}
